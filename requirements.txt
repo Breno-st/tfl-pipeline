@@ -1,0 +1,4 @@
+azure-mgmt-fabric
+azure-identity
+requests
+semantic-link-sempy
