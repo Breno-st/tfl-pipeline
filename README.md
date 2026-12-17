@@ -1,4 +1,4 @@
-# tfl-fabric
+# tfl-pipeline
 
 Data pipeline behind the [TfL Railway Network Case Study](https://www.stiburcio.com/cases/tfl).
 It turns TfL's NUMBAT passenger-flow workbooks (2019 to 2025) into network indicators for the
@@ -12,6 +12,35 @@ reads directly. There is no backend in the data path.
 >
 > Its sibling [tfl-railway-analysis](https://github.com/Breno-st/tfl-railway-analysis) holds the
 > earlier research code from the MSc thesis.
+
+## Goal
+
+The thesis work behind [tfl-railway-analysis](https://github.com/Breno-st/tfl-railway-analysis)
+answered its question for one year of data, with a chain of scripts and a graph database. The goal
+here is to carry the same method forward as a repeatable pipeline: add a NUMBAT year, re-run, and
+publish new indicators, with checks that tell me when something changed that should not have.
+
+## How I approached it
+
+- **Prove the old results can be reproduced before replacing the old tooling.** The first step
+  was a spike that rebuilt the 2019 indicators directly from the NUMBAT workbooks and compared
+  them with the Neo4j-based values. Only once they matched, quirks of the old code included, did I
+  drop the graph-database step. A pipeline that cannot reproduce its own baseline cannot be trusted
+  on a new year.
+- **Keep 2019 as a fixed reference.** The 2019 dataset is migrated, not recomputed, and the new
+  code must reproduce its outputs. Any change that breaks that needs an explicit decision, not a
+  side effect.
+- **Put the pipeline in layers.** Raw files, cleaned tables and derived indicators are kept
+  apart (see Architecture), so a data problem is caught at the cleaning step and is not
+  discovered later in a chart.
+- **Make loads repeatable.** Each dataset is loaded on its own and can be re-run safely.
+  Rankings are computed in SQL with a fixed tie rule, and guards against duplicated edges sit in
+  the load procedures.
+- **Publish files, not a service.** The result is a set of versioned static JSON files that the
+  page reads directly. There is no backend in the data path, so there is nothing to keep running
+  and every published version can be inspected as it was released.
+- **Do not fill gaps.** Missing edges, stations or values are reported as missing. They are not
+  imputed or set to zero.
 
 ## Architecture
 
