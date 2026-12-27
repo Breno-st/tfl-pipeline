@@ -1,5 +1,5 @@
 -- ============================================================
--- 16_crosslayer.sql — HO-003 cross-layer analytics: Structure, Demand and Service
+-- 16_crosslayer.sql — review note 3 cross-layer analytics: Structure, Demand and Service
 --
 -- THREE SEPARATE, ADDITIVE objects. Nothing here alters, aliases or reads-for-write any existing table: the sources
 -- (tfl.Fact_EdgeDisparity outgoing-v1, tfl.Fact_StationCommunity, tfl.Fact_Community) are only read by compute_gold, and

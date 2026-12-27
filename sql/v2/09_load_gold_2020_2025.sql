@@ -14,7 +14,7 @@ EXEC tfl.usp_load_gold 'nbt25';
 SELECT r.dataset_id, k.kpi, COALESCE(s.granularity, 'static') AS granularity,
        COUNT(*) AS rows, COUNT(DISTINCT CONCAT(r.mode_id, r.day_code, r.slot_id)) AS slices,
        MIN(r.sorted_rnk) AS min_sorted, MIN(r.gloss_alpha_rnk) AS min_gloss,
-       SUM(CASE WHEN r.alpha IS NOT NULL OR r.alpha_rnk IS NOT NULL THEN 1 ELSE 0 END) AS legacy_alpha_rows,   -- expected 0: ADR-002 retired the legacy Disparity for current generation
+       SUM(CASE WHEN r.alpha IS NOT NULL OR r.alpha_rnk IS NOT NULL THEN 1 ELSE 0 END) AS legacy_alpha_rows,   -- expected 0: design decision 2 retired the legacy Disparity for current generation
        SUM(CASE WHEN r.gloss_alpha IS NULL THEN 1 ELSE 0 END) AS null_gloss
 FROM tfl.Fact_EdgeRanking r
 JOIN tfl.Dim_KPI k ON k.kpi_id = r.kpi_id

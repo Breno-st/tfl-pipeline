@@ -1,5 +1,5 @@
 -- ============================================================
--- 15_disparity_outgoing.sql — ADR-002 outgoing Disparity for Passenger Demand and Service (kpi 4 and 7)
+-- 15_disparity_outgoing.sql — design decision 2 outgoing Disparity for Passenger Demand and Service (kpi 4 and 7)
 --
 -- A SEPARATE, ADDITIVE, VERSIONED object. tfl.Fact_EdgeRanking keeps the LEGACY alpha / alpha_rnk semantics (frozen nbt19,
 -- bt-bck/regression/baseline_2019) and is never reused for the corrected statistic; current generation leaves its alpha
@@ -11,7 +11,7 @@
 --        -> transit_lh.dbo.stg_disp_edge_disparity (overwritten per run)
 --        -> EXEC tfl.usp_load_disparity @dataset_id, @product_version   (DELETE dataset + version + kpis, INSERT)
 --
--- Contract (ADR-002; w = ORIGINAL passenger flow (kpi 4) or ORIGINAL scheduled frequency (kpi 7), never normalised):
+-- Contract (design decision 2; w = ORIGINAL passenger flow (kpi 4) or ORIGINAL scheduled frequency (kpi 7), never normalised):
 --   s_out = sum of the positive outgoing weights of the origin, k_out = number of distinct positive destinations
 --   k_out >  1: disparity_status = 'TESTABLE', alpha_out = (1 - w / s_out)^(k_out - 1), disparity_significance = 1 - alpha_out,
 --               disparity_rank = DENSE_RANK of the TESTABLE edges of the family by alpha_out ASC (1 = strongest local relevance)

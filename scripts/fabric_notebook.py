@@ -1,9 +1,9 @@
-import os
 """Create/update a repo notebook in the Fabric workspace and run it (Fabric REST API, Azure CLI login).
 Usage:
   python scripts/fabric_notebook.py deploy ingest_numbat
   python scripts/fabric_notebook.py run ingest_numbat years=2020,2021
 Notebook source = <name>.Notebook/notebook-content.py (Fabric git format)."""
+import os
 import base64
 import json
 import subprocess

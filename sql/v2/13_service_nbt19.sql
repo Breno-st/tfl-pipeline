@@ -1,6 +1,6 @@
 -- ============================================================
 -- 13_service_nbt19.sql — the Service perspective (2019 only): trains per directed station pair, summed over every
--- line serving the pair (INVARIANTS.md, "Operations indicators").
+-- line serving the pair (the project invariants, "Operations indicators").
 -- Flow: python scripts/build_freq19.py --out <dir>  →  upload service19/link_freq_nbt19.parquet
 --       → compute_gold mode=service19 → transit_lh.dbo.stg_s19_{edge_kpi,ranking,community,station_community,dendrogram}
 --       → EXEC tfl.usp_load_service_nbt19
@@ -39,7 +39,7 @@ BEGIN
     SELECT dataset_id, mode_id, origin_station_id, dest_station_id, day_code, slot_id, kpi_id, value
     FROM transit_lh.dbo.stg_s19_edge_kpi WHERE dataset_id = 'nbt19' AND kpi_id = 7;
 
-    -- Ranks as usp_load_gold (NULL-safe alpha rank: ADR-002 current generation leaves the legacy alpha NULL):
+    -- Ranks as usp_load_gold (NULL-safe alpha rank: design decision 2 current generation leaves the legacy alpha NULL):
 -- DENSE_RANK per (mode, kpi, day, slot); 1 = highest weight (sorted) / lowest alpha
     DELETE FROM tfl.Fact_EdgeRanking WHERE dataset_id = 'nbt19' AND kpi_id = 7;
     INSERT INTO tfl.Fact_EdgeRanking (dataset_id, mode_id, origin_station_id, dest_station_id, day_code, slot_id,

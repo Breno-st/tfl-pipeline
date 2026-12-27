@@ -8,7 +8,7 @@ returns tidy frames keyed the same way as the tfl warehouse schema (see sql/v2/R
   links            one row per NUMBAT link (line-level), passengers per timeband and per QHR slot
   stations         station complexes (NLC) with entries/exits per timeband and per QHR slot
 
-Rules (INVARIANTS.md / spike/PHASE1_REPORT.md):
+Rules (the project invariants / the Phase 1 report):
   - header row found by content ('From NLC' / 'NLC'), QHR columns by regex, timeband names trimmed
   - lines matched by the code after '@' in Link (names change across years), never by name
   - Elizabeth line (EZL) and trams (TRM) are out of scope

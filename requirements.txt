@@ -2,3 +2,5 @@ azure-mgmt-fabric
 azure-identity
 requests
 semantic-link-sempy
+pydantic>=2.7
+pyarrow>=15

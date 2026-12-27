@@ -164,17 +164,17 @@ def tables(ds):
     t["EdgeDistance"] = (wh("Dim_EdgeDataset").where(F.col("dataset_id") == ds)
                          .select("mode_id", "origin_station_id", "dest_station_id", "distance_km").toPandas())
     t["Bridge_DatasetStation"] = wh("Bridge_DatasetStation").where(F.col("dataset_id") == ds).toPandas()
-    try:      # ADR-002 corrected outgoing Disparity (sql/v2/15_disparity_outgoing.sql); absent until that script has been run
+    try:      # design decision 2 corrected outgoing Disparity (sql/v2/15_disparity_outgoing.sql); absent until that script has been run
         t["Fact_EdgeDisparity"] = wh("Fact_EdgeDisparity").where(F.col("dataset_id") == ds).toPandas()
     except Exception as ex:          # noqa: BLE001 — missing table = legacy / not yet migrated export
         log(f"{ds}: no Fact_EdgeDisparity ({type(ex).__name__}); Disparity stays legacy")
     t["Fact_Assortativity"] = wh("Fact_Assortativity").where(F.col("dataset_id") == ds).toPandas()
-    for name in ("Fact_OD_Demand", "Fact_LineEdge"):      # HO-004: the inputs of the corridor / disruption-consequence products (OD and segment time exist for nbt19 only)
+    for name in ("Fact_OD_Demand", "Fact_LineEdge"):      # review note 4: the inputs of the corridor / disruption-consequence products (OD and segment time exist for nbt19 only)
         try:
             t[name] = wh(name).where(F.col("dataset_id") == ds).toPandas()
         except Exception as ex:          # noqa: BLE001 — table absent = no such input in this snapshot
             log(f"{ds}: no {name} ({type(ex).__name__})")
-    if ds == "nbt19":    # LEGACY PARITY ONLY (HO-003): the community rows preserved when the 2019 communities were recomputed
+    if ds == "nbt19":    # LEGACY PARITY ONLY (review note 3): the community rows preserved when the 2019 communities were recomputed
         for src, name in (("Bak_nbt19_StationCommunity", "Legacy_StationCommunity"), ("Bak_nbt19_Community", "Legacy_Community"),
                           ("Bak_nbt19_CommunityDendrogram", "Legacy_CommunityDendrogram")):
             try:     # read only by export_local.py --parity (export.Views(legacy_parity=True)); the public export never uses them

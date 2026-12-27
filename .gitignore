@@ -221,3 +221,6 @@ loads19/
 # Generated analysis exports (scripts/export_backbone_comparison.py)
 exports/
 service/
+
+# Local collection output (bronze/silver files written when running outside Fabric)
+data/

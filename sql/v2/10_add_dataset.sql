@@ -1,5 +1,5 @@
 -- ============================================================
--- 10_add_dataset.sql — register ONE new NUMBAT year (step 2 of RUNBOOK.md "Add a NUMBAT year").
+-- 10_add_dataset.sql — register ONE new NUMBAT year (step 2 of the runbook "Add a NUMBAT year").
 -- Edit @year, then:  python scripts/run_sql_remote.py sql/v2/10_add_dataset.sql
 -- Idempotent: inserts the Dim_Dataset row and its day types only if missing; never touches other
 -- datasets (do NOT re-run 02_seed_reference.sql for a new year — it rebuilds every dataset row).

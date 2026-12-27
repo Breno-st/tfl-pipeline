@@ -1,5 +1,5 @@
 -- ============================================================
--- 17_disruption.sql — HO-004 corridor indicators and edge-closure (disruption-consequence) products
+-- 17_disruption.sql — review note 4 corridor indicators and edge-closure (disruption-consequence) products
 --
 -- TWO SEPARATE, ADDITIVE objects. Nothing here alters, aliases or writes any existing table: the sources (tfl.Fact_EdgeDisparity outgoing-v1,
 -- tfl.Dim_EdgeDataset, tfl.Fact_OD_Demand, tfl.Fact_LineEdge, tfl.Dim_Station, tfl.Dim_Slot) are only read by compute_gold. The historical

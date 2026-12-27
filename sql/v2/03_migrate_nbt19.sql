@@ -22,7 +22,7 @@ INSERT INTO tfl.Map_LegacyStation (legacy_station_id, station_id)
 SELECT station_id, naptanid FROM dbo.Dim_Station;
 
 -- ── Stations ────────────────────────────────────────────────
--- 2019 stations keep the legacy (TfL API) coordinates — distance parity, see spike/PHASE1_REPORT.md.
+-- 2019 stations keep the legacy (TfL API) coordinates — distance parity, see the Phase 1 report.
 DELETE FROM tfl.Dim_Station WHERE coord_source = 'legacy_api';
 INSERT INTO tfl.Dim_Station (station_id, mode_id, name, lat, lon, mnlc, masc, coord_source)
 SELECT s.naptanid, m.mode_id, s.name, s.lat, s.lon, NULL, NULL, 'legacy_api'
@@ -48,7 +48,7 @@ JOIN (VALUES ('H_circle', 'HAM'), ('Waterloo_city', 'WAC'), ('bakerloo', 'BAK'),
 JOIN tfl.Map_LegacyStation so    ON so.legacy_station_id = le.origin_station_id
 JOIN tfl.Map_LegacyStation sd    ON sd.legacy_station_id = le.dest_station_id;
 -- expected 926 (= dbo.Dim_Line_Edge) while dbo.Dim_Line_Edge is the pre-recovery load; 1,028 once the corrected dim_line_edge.parquet (102 Northern rows) is staged in dbo.
--- The Northern line was lost to a converter defect (10_edge_dim looked for north.txt, the script is northen.txt), fixed after HO-004; the already-migrated warehouse was corrected
+-- The Northern line was lost to a converter defect (10_edge_dim looked for north.txt, the script is northen.txt), fixed after review note 4; the already-migrated warehouse was corrected
 -- additively by sql/v2/18_northern_line_edge_nbt19.sql. This script is NOT re-run for that: it rewrites every frozen nbt19 table.
 
 DELETE FROM tfl.Dim_EdgeDataset WHERE dataset_id = 'nbt19';

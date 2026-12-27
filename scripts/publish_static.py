@@ -1,4 +1,3 @@
-import os
 """Publish the static export (transit_lh Files/export/v2, written by export_static.Notebook) to the
 Azure Storage static website that serves the TfL page data.
 
@@ -12,6 +11,7 @@ Usage (from tfl-fabric/, with .venv; az login on the storage tenant):
   python scripts/publish_static.py --dry-run
   python scripts/publish_static.py [--account <storage-account>] [--prune 2]
   python scripts/publish_static.py --key --rollback 20261029T181400Z   # point the site to a kept version"""
+import os
 import argparse
 import gzip
 import json

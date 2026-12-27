@@ -36,24 +36,24 @@
 # mode = "service": the Service perspective (kpi_id 7) of the 2020+ datasets, from Files/service/link_freq_<ds>.parquet
 #        (scripts/build_freq.py) on each dataset's own edges, into stg_svc_* (all requested datasets, keyed by dataset_id).
 #        Then, in the Warehouse:  EXEC tfl.usp_load_service 'nbt20';  (once per dataset; touches only kpi_id = 7).
-# mode = "disparity": ADR-002 outgoing Disparity of Demand (kpi 4, original passengers) and Service (kpi 7, original scheduled
+# mode = "disparity": design decision 2 outgoing Disparity of Demand (kpi 4, original passengers) and Service (kpi 7, original scheduled
 #        frequency) for the 2020+ datasets into stg_disp_edge_disparity (product_version outgoing-v1). Then, in the Warehouse:
 #        EXEC tfl.usp_load_disparity 'nbt20', 'outgoing-v1';  (sql/v2/15_disparity_outgoing.sql; table tfl.Fact_EdgeDisparity).
 # mode = "disparity19": the same corrected product for 2019 (raw summed passenger flow, accepted 2019 edge set), a separate
 #        versioned product; the frozen legacy nbt19 tfl.Fact_EdgeRanking is never touched.
 # Current generation (modes compute / service19 / service) no longer computes the LEGACY Disparity: tfl.Fact_EdgeRanking.alpha and
 # alpha_rnk stay NULL (GloSS and the Raw ranking are unchanged). Legacy Disparity exists only in the frozen nbt19 rows and in mode "parity".
-# mode = "crosslayer": HO-003 cross-layer analytics (pipeline/crosslayer.py) for any dataset incl. nbt19, READ-ONLY on the sources
+# mode = "crosslayer": review note 3 cross-layer analytics (pipeline/crosslayer.py) for any dataset incl. nbt19, READ-ONLY on the sources
 #        (tfl.Fact_EdgeDisparity outgoing-v1, Fact_StationCommunity, Fact_Community, Dim_KPI) into stg_cl_{alignment, leakage, rank_gap}.
 #        Then, in the Warehouse:  EXEC tfl.usp_load_crosslayer 'nbt19', 'outgoing-v1';  (sql/v2/16_crosslayer.sql; one dataset per run,
 #        the staging is overwritten each run). Raw / Disparity Kendall tau-b, Structure-Demand-Service NMI, leakage, rank gaps.
-# mode = "corridor": HO-004 corridor indicators (pipeline/corridor.py): passengers per scheduled train PROXY, passenger-km per hour, scheduled speed where a segment
+# mode = "corridor": review note 4 corridor indicators (pipeline/corridor.py): passengers per scheduled train PROXY, passenger-km per hour, scheduled speed where a segment
 #        time exists; READ-ONLY on tfl.Fact_EdgeDisparity / Dim_EdgeDataset / Fact_LineEdge / Dim_Slot, into stg_cor_corridor. Then, in the Warehouse:
 #        EXEC tfl.usp_load_corridor 'nbt19';  (sql/v2/17_disruption.sql; one dataset per run, the staging is overwritten each run).
-# mode = "disruption": HO-004 edge-closure consequence model (pipeline/disruption.py, closure-v1) from tfl.Fact_OD_Demand + Fact_LineEdge + Dim_EdgeDataset (nbt19 only:
+# mode = "disruption": review note 4 edge-closure consequence model (pipeline/disruption.py, closure-v1) from tfl.Fact_OD_Demand + Fact_LineEdge + Dim_EdgeDataset (nbt19 only:
 #        no OD and no segment time exist for 2020+; the mode stops with INPUT_MISSING there), both impedance versions, into stg_dis_consequence. Then:
 #        EXEC tfl.usp_load_disruption 'nbt19', 'closure-v1';
-# mode = "line_edge19": post-HO-004 Northern line recovery: stages the 'north' rows of the corrected Files/dimensions/dim_line_edge.parquet (1,028 rows, 102 Northern) into
+# mode = "line_edge19": post-review note 4 Northern line recovery: stages the 'north' rows of the corrected Files/dimensions/dim_line_edge.parquet (1,028 rows, 102 Northern) into
 #        stg_ne_line_edge. Then, in the Warehouse:  EXEC tfl.usp_load_northern_line_edge_nbt19 102;  (sql/v2/18_northern_line_edge_nbt19.sql; additive, idempotent).
 # mode = "parity": recomputes the 2019 backbones/communities from the migrated nbt19 inputs and
 #        compares them with the migrated nbt19 outputs (report only, writes nothing to tfl).
@@ -124,10 +124,10 @@ SCHEMAS = {   # column → Spark type for the staging tables (warehouse column n
                            dest_station_id="string", day_code="string", slot_id="int", kpi_id="int",
                            weight_original="double", s_out="double", k_out="int", disparity_status="string",
                            disparity_not_testable_reason="string", alpha_out="double",
-                           disparity_significance="double", disparity_rank="int"),      # ADR-002 (gold.DISPARITY_PRODUCT_COLS)
+                           disparity_significance="double", disparity_rank="int"),      # design decision 2 (gold.DISPARITY_PRODUCT_COLS)
     "cl_alignment": dict(dataset_id="string", product_version="string", metric="string", mode_id="int", day_code="string", slot_id="int",
                          value="double", p_value="double", n_left="int", n_right="int", n_common="int", n_left_only="int",
-                         n_right_only="int", coverage_left="double", coverage_right="double", diagnostics="string"),   # HO-003
+                         n_right_only="int", coverage_left="double", coverage_right="double", diagnostics="string"),   # review note 3
     "cl_leakage": dict(dataset_id="string", product_version="string", partition_layer="string", mode_id="int", day_code="string",
                        slot_id="int", total_passenger_weight="double", included_passenger_weight="double",
                        excluded_passenger_weight="double", crossing_passenger_weight="double", leakage_ratio="double",
@@ -141,7 +141,7 @@ SCHEMAS = {   # column → Spark type for the staging tables (warehouse column n
     "cor_corridor": dict(dataset_id="string", mode_id="int", day_code="string", slot_id="int", origin_station_id="string", dest_station_id="string",
                          passengers="double", trains="double", period_hours="double", passengers_per_hour="double", trains_per_hour="double",
                          passengers_per_train="double", ppt_status="string", distance_km="double", passenger_km_per_hour="double", time_min="double",
-                         speed_kmh="double", speed_status="string"),                                                                      # HO-004
+                         speed_kmh="double", speed_status="string"),                                                                      # review note 4
     "dis_consequence": dict(dataset_id="string", model_version="string", impedance_version="string", mode_id="int", origin_station_id="string",
                             dest_station_id="string", day_code="string", slot_id="int", edge_time_source="string", outside_network_od_demand="double",
                             represented_od_demand="double", self_od_demand="double", unreachable_od_demand="double", through_od_volume="double",
@@ -186,7 +186,7 @@ def compute(ids):
         t = time.perf_counter()
         e = edges[edges.dataset_id == ds]
         ek = gold.edge_kpis(ll[ll.dataset_id == ds], e)
-        rk = gold.rankings(ek, e, disparity=None, gloss_rank_policy=gloss_rank_policy)      # ADR-002: no LEGACY Disparity in current generation (see mode=disparity)
+        rk = gold.rankings(ek, e, disparity=None, gloss_rank_policy=gloss_rank_policy)      # design decision 2: no LEGACY Disparity in current generation (see mode=disparity)
         raw = gold.raw_period_weights(ll[ll.dataset_id == ds], e, gold.KPI_TRAFFIC, "passengers")   # community weights: raw
         cm = gold.communities(raw, e)
         for name, df in {"edge_kpi": ek, "ranking": rk, **cm}.items():
@@ -266,7 +266,7 @@ def service19():
         f"pairs outside the frozen 2019 edge set (ignored)={len(off):,} "
         f"stations touched={len(set(off.origin_station_id) | set(off.dest_station_id))}")
     ek = gold.service_kpis(lf, e)
-    rk = gold.service_rankings(ek, disparity=None)                                           # ADR-002: no LEGACY Disparity
+    rk = gold.service_rankings(ek, disparity=None)                                           # design decision 2: no LEGACY Disparity
     raw_w = gold.raw_period_weights(lf, e, gold.KPI_SERVICE, "trains")                       # community weights: raw trains
     cm = gold.communities(raw_w, e, kpi_id=gold.KPI_SERVICE, distance=False)
     log(f"nbt19 service: edge_kpi={len(ek):,} ranking={len(rk):,} " + " ".join(f"{k}={len(v):,}" for k, v in cm.items()))
@@ -293,7 +293,7 @@ def service(ids):
         off = int((off["_merge"] == "left_only").sum())
         assert off == 0, f"{ds}: {off} service pair(s) outside the dataset's edges (the Service graph must use the same edges)"
         ek = gold.service_kpis(lf, e)
-        rk = gold.service_rankings(ek, disparity=None, gloss_rank_policy=gloss_rank_policy)    # ADR-002: no LEGACY Disparity
+        rk = gold.service_rankings(ek, disparity=None, gloss_rank_policy=gloss_rank_policy)    # design decision 2: no LEGACY Disparity
         raw_w = gold.raw_period_weights(lf, e, gold.KPI_SERVICE, "trains")                   # community weights: raw trains
         cm = gold.communities(raw_w, e, kpi_id=gold.KPI_SERVICE, distance=False)
         for name, df in {"edge_kpi": ek, "ranking": rk, **cm}.items():
@@ -305,7 +305,7 @@ def service(ids):
 
 
 def disparity(ids):
-    """ADR-002 outgoing Disparity of the CURRENT generation (2020+): Demand (kpi 4) from the ORIGINAL passenger flow of
+    """design decision 2 outgoing Disparity of the CURRENT generation (2020+): Demand (kpi 4) from the ORIGINAL passenger flow of
     tfl.Fact_LinkLoad and Service (kpi 7) from the ORIGINAL scheduled frequency (Files/service/link_freq_<ds>.parquet), never from the
     min-max normalised KPI. Per analytical family (dataset, mode, kpi, day, slot) the corrected statistic, status (TESTABLE /
     NOT_TESTABLE), significance = 1 - alpha_out and the TESTABLE-only rank (gold.disparity_demand / disparity_service). Writes
@@ -333,7 +333,7 @@ def disparity(ids):
 
 
 def disparity19():
-    """Corrected-methodology nbt19 product (owner decision 1): the SAME ADR-002 outgoing Disparity for 2019, from the RAW SUMMED
+    """Corrected-methodology nbt19 product (owner decision 1): the SAME design decision 2 outgoing Disparity for 2019, from the RAW SUMMED
     passenger flow (Files/loads19/link_load_nbt19.parquet, every line summed) and the original scheduled frequency
     (Files/service19/link_freq_nbt19.parquet) on the accepted 2019 edge set (tfl.Dim_EdgeDataset). Writes stg_disp_edge_disparity
     with product_version 'outgoing-v1'; loaded into tfl.Fact_EdgeDisparity, a table of its own: the frozen legacy
@@ -353,7 +353,7 @@ def disparity19():
 
 
 def crosslayer(ids):
-    """HO-003 cross-layer analytics of Structure, Demand and Service (pipeline/crosslayer.py). Read-only on the sources; writes stg_cl_*
+    """review note 3 cross-layer analytics of Structure, Demand and Service (pipeline/crosslayer.py). Read-only on the sources; writes stg_cl_*
     only; loaded by tfl.usp_load_crosslayer (sql/v2/16_crosslayer.sql). Works for every dataset, nbt19 included: it reads the corrected
     outgoing-v1 Disparity table (original weights) and the primary Louvain partitions, never the frozen legacy Raw / GloSS rows."""
     import crosslayer as cross
@@ -390,7 +390,7 @@ def _table(name):
 
 
 def corridor(ids):
-    """HO-004 corridor indicators (pipeline/corridor.py). Read-only on the sources; writes stg_cor_corridor only (loaded by tfl.usp_load_corridor)."""
+    """review note 4 corridor indicators (pipeline/corridor.py). Read-only on the sources; writes stg_cor_corridor only (loaded by tfl.usp_load_corridor)."""
     import corridor as cor
     slots = _table("Dim_Slot").toPandas()
     out = []
@@ -407,7 +407,7 @@ def corridor(ids):
 
 
 def disruption(ids):
-    """HO-004 edge-closure consequence model (pipeline/disruption.py). INPUT_MISSING without an authoritative OD matrix and scheduled segment times (2020+)."""
+    """review note 4 edge-closure consequence model (pipeline/disruption.py). INPUT_MISSING without an authoritative OD matrix and scheduled segment times (2020+)."""
     import disruption as dis
     stations = _table("Dim_Station").select("station_id", "lat", "lon").toPandas()
     out = []

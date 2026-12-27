@@ -7,7 +7,7 @@ are migrated, never computed here.
   rankings     Fact_EdgeKpi + edges → Fact_EdgeRanking rows without ranks (DENSE_RANK is done in SQL)
   communities  → Fact_Community, Fact_StationCommunity, Fact_CommunityDendrogram rows
 
-Rules (INVARIANTS.md, spike/PHASE1_REPORT.md):
+Rules (the project invariants, the Phase 1 report):
   - traffic = passengers summed over every line serving the directed station pair
   - period KPIs (traffic, traffic_distances) min-max normalised per (dataset, mode, day, period);
     every edge of the dataset appears in every (day, period), zero when nothing runs
@@ -26,10 +26,12 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-KPI_TRAFFIC, KPI_TRAFFIC_DISTANCES, KPI_DISTANCE = 4, 5, 6      # tfl.Dim_KPI
-KPI_SERVICE = 7                                                # trains per directed pair, 2019 only (sql/v2/13)
-PERIOD_SLOTS = [1, 2, 3, 4, 5, 6]                              # tfl.Dim_Slot periods; QHR = 101..196
-EDGE = ["dataset_id", "mode_id", "origin_station_id", "dest_station_id"]
+# Base layer (edge/service KPIs, input mapping) lives in gold_base.py; re-exported here so `gold.<name>` still works.
+from gold_base import (  # noqa: F401
+    KPI_TRAFFIC, KPI_TRAFFIC_DISTANCES, KPI_DISTANCE, KPI_SERVICE, PERIOD_SLOTS, EDGE,
+    _minmax, edge_kpis, service_kpis, _MODE_ID, _PERIOD_SLOT_ID, _qhr_slot_ids, service_input, loads_input,
+)
+
 COMMUNITY_COLORS = [
     "#0019A8", "#E32017", "#FFD300", "#00782A", "#F3A9BB", "#A0A5A9",
     "#9B0056", "#000000", "#00A0E2", "#76D0BD", "#EE7C0E", "#6950A1",
@@ -40,41 +42,10 @@ SCG_BINS = 15
 
 # ── Edge KPIs ───────────────────────────────────────────────────────────────
 
-def _minmax(s: pd.Series) -> pd.Series:
-    lo, hi = s.min(), s.max()
-    return (s - lo) / (hi - lo) if hi > lo else s * 0.0
-
-
-def edge_kpis(link_loads: pd.DataFrame, edges: pd.DataFrame) -> pd.DataFrame:
-    """
-    link_loads: dataset_id, mode_id, origin_station_id, dest_station_id, day_code, slot_id, passengers
-    edges:      dataset_id, mode_id, origin_station_id, dest_station_id, distance_km
-    Returns Fact_EdgeKpi rows: EDGE + day_code, slot_id, kpi_id, value.
-    """
-    slot = ["day_code", "slot_id"]
-    raw = link_loads.groupby(EDGE + slot, as_index=False)["passengers"].sum()
-
-    days = link_loads[["dataset_id", "day_code"]].drop_duplicates()
-    grid = (edges[EDGE + ["distance_km"]].merge(days, on="dataset_id")
-            .merge(pd.DataFrame({"slot_id": PERIOD_SLOTS}), how="cross"))
-    per = grid.merge(raw, on=EDGE + slot, how="left")
-    per["passengers"] = per["passengers"].fillna(0.0)
-    grp = ["dataset_id", "mode_id", "day_code", "slot_id"]
-    per["traffic"] = per.groupby(grp)["passengers"].transform(_minmax)
-    per["td"] = per["passengers"] * per["distance_km"]
-    per["traffic_distances"] = per.groupby(grp)["td"].transform(_minmax)
-
-    qhr = raw[(raw.slot_id >= 101) & (raw.passengers > 0)]
-    out = [per[EDGE + slot].assign(kpi_id=KPI_TRAFFIC, value=per["traffic"]),
-           per[EDGE + slot].assign(kpi_id=KPI_TRAFFIC_DISTANCES, value=per["traffic_distances"]),
-           qhr[EDGE + slot].assign(kpi_id=KPI_TRAFFIC, value=qhr["passengers"])]
-    return pd.concat(out, ignore_index=True)
-
-
 # ── Backbone (Disparity + GloSS) ────────────────────────────────────────────
 
 def disparity_filter(pdf: pd.DataFrame) -> pd.DataFrame:
-    """LEGACY (frozen historical reproduction and parity only; NOT the ADR-002 methodology). Current Passenger Demand and
+    """LEGACY (frozen historical reproduction and parity only; NOT the design decision 2 methodology). Current Passenger Demand and
     Service use `disparity_outgoing` / `disparity_outgoing_families` below. Kept because the frozen nbt19 baseline
     (bt-bck/regression/baseline_2019) and its parity check depend on it.
     Serrano, Boguñá & Vespignani (2009). Total degree (in+out), outgoing strength.
@@ -227,7 +198,7 @@ SLICE = ["dataset_id", "mode_id", "kpi_id", "day_code", "slot_id"]
 def backbone_slice(pdf: pd.DataFrame, disparity: str | None = "legacy", gloss_rank_policy: bool = False) -> pd.DataFrame:
     """GloSS (and, only for `disparity="legacy"`, the LEGACY Disparity) on one graph slice (rows sorted for repeatability).
     disparity="legacy" (default): the legacy filter, for frozen reproduction and parity (`parity()` of compute_gold, 2019).
-    disparity=None: CURRENT generation: the legacy Disparity is not computed and `alpha` is NULL; the ADR-002 outgoing
+    disparity=None: CURRENT generation: the legacy Disparity is not computed and `alpha` is NULL; the design decision 2 outgoing
     Disparity is a separate product (`disparity_products`). GloSS and the Raw ranking input are identical in both modes.
     gloss_rank_policy=True: also return `gloss_alpha_rnk`, the policy B rank (`gloss_rank`) of this slice. Default False: columns and values are exactly
     RANK_COLS (the rank stays a SQL DENSE_RANK on the float alpha), so frozen reproduction and parity are untouched."""
@@ -250,7 +221,7 @@ def rankings(edge_kpi: pd.DataFrame, edges: pd.DataFrame, disparity: str | None 
     return pd.concat(parts, ignore_index=True)
 
 
-# ── Outgoing Disparity (ADR-002): significance and ranking ──────────────────
+# ── Outgoing Disparity (design decision 2): significance and ranking ──────────────────
 
 LR_TESTABLE, LR_NOT_TESTABLE = "TESTABLE", "NOT_TESTABLE"
 LR_REASON_OUT_DEGREE = "OUT_DEGREE_LE_ONE"
@@ -266,7 +237,7 @@ OUTGOING_COLS = ["origin_station_id", "dest_station_id", "value", "s_out", "k_ou
 
 
 def disparity_outgoing(pdf: pd.DataFrame) -> pd.DataFrame:
-    """TfL outgoing-only Disparity (ADR-002) for ONE analytical family: Demand = original passenger flow, Service = original
+    """TfL outgoing-only Disparity (design decision 2) for ONE analytical family: Demand = original passenger flow, Service = original
     scheduled frequency (never min-max normalised values).
 
     pdf: origin_station_id, dest_station_id, value (original weight; rows of the same directed pair are ADDITIVE, e.g. one
@@ -336,10 +307,10 @@ def disparity_outgoing_families(df: pd.DataFrame, by: list[str] | None = None) -
     return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=by + OUTGOING_COLS)
 
 
-# ── Current Disparity products (ADR-002): Demand and Service only ────────────
+# ── Current Disparity products (design decision 2): Demand and Service only ────────────
 
 DISPARITY_PRODUCT_VERSION = "outgoing-v1"                     # tfl.Fact_EdgeDisparity.product_version; every row of that table
-DISPARITY_KPIS = (KPI_TRAFFIC, KPI_SERVICE)                   # ADR-002 scope. KPI 5, 6 and the 2019 operations KPIs are excluded
+DISPARITY_KPIS = (KPI_TRAFFIC, KPI_SERVICE)                   # design decision 2 scope. KPI 5, 6 and the 2019 operations KPIs are excluded
 DISPARITY_PRODUCT_COLS = ["dataset_id", "product_version", "mode_id", "origin_station_id", "dest_station_id", "day_code",
                           "slot_id", "kpi_id", "weight_original", "s_out", "k_out", "disparity_status",
                           "disparity_not_testable_reason", "alpha_out", "disparity_significance", "disparity_rank"]
@@ -355,7 +326,7 @@ def raw_qhr_weights(rows: pd.DataFrame, edges: pd.DataFrame, kpi_id: int, col: s
 
 
 def disparity_products(original: pd.DataFrame, kpi_id: int, version: str = DISPARITY_PRODUCT_VERSION) -> pd.DataFrame:
-    """ADR-002 outgoing Disparity rows of one KPI (Demand = 4, Service = 7) in the persisted contract
+    """design decision 2 outgoing Disparity rows of one KPI (Demand = 4, Service = 7) in the persisted contract
     (`DISPARITY_PRODUCT_COLS`, staged as stg_disp_edge_disparity, loaded into tfl.Fact_EdgeDisparity).
     original: EDGE + day_code, slot_id, kpi_id, value, the ORIGINAL weights (`raw_period_weights` + `raw_qhr_weights`).
     Families are the repository's graph slices (SLICE: dataset, mode, KPI, day, slot), never pooled. NOT_TESTABLE rows keep
@@ -386,63 +357,6 @@ def disparity_service(link_freq: pd.DataFrame, edges: pd.DataFrame, version: str
     o = pd.concat([raw_period_weights(link_freq, edges, KPI_SERVICE, "trains"),
                    raw_qhr_weights(link_freq, edges, KPI_SERVICE, "trains")], ignore_index=True)
     return disparity_products(o, KPI_SERVICE, version)
-
-
-# ── Service (2019 only): trains per directed station pair ───────────────────
-
-def service_kpis(link_freq: pd.DataFrame, edges: pd.DataFrame) -> pd.DataFrame:
-    """
-    link_freq: dataset_id, mode_id, origin_station_id, dest_station_id, day_code, slot_id, trains (line level)
-    edges:     the dataset's edges (as edge_kpis); pairs outside them are ignored, so Service lives on the same network
-               as every other 2019 output.
-    Service of a directed pair = trains summed over EVERY line serving it (as traffic sums passengers).
-    Same shape as the traffic KPI: periods min-max normalised per (mode, day, period) over all edges (zero when nothing
-    runs), quarter-hours = raw trains, rows with trains > 0 only. Returns Fact_EdgeKpi rows (kpi_id = KPI_SERVICE).
-    """
-    slot = ["day_code", "slot_id"]
-    raw = link_freq.groupby(EDGE + slot, as_index=False)["trains"].sum()
-    raw = raw.merge(edges[EDGE].drop_duplicates(), on=EDGE, how="inner")
-    days = link_freq[["dataset_id", "day_code"]].drop_duplicates()
-    grid = (edges[EDGE].drop_duplicates().merge(days, on="dataset_id")
-            .merge(pd.DataFrame({"slot_id": PERIOD_SLOTS}), how="cross"))
-    per = grid.merge(raw, on=EDGE + slot, how="left")
-    per["trains"] = per["trains"].fillna(0.0)
-    per["value"] = per.groupby(["dataset_id", "mode_id", "day_code", "slot_id"])["trains"].transform(_minmax)
-    qhr = raw[(raw.slot_id >= 101) & (raw.trains > 0)]
-    return pd.concat([per[EDGE + slot].assign(kpi_id=KPI_SERVICE, value=per["value"]),
-                      qhr[EDGE + slot].assign(kpi_id=KPI_SERVICE, value=qhr["trains"])], ignore_index=True)
-
-
-_MODE_ID = {"dlr": 1, "overground": 2, "tube": 3}                                # tfl.Dim_Mode
-_PERIOD_SLOT_ID = {p: i + 1 for i, p in enumerate(["Morning", "AM Peak", "Midday", "PM Peak", "Evening", "Late"])}
-
-
-def _qhr_slot_ids() -> dict[str, int]:
-    """'0500-0515' → 101 … '0445-0500' → 196 (tfl.Dim_Slot quarter-hours, 05:00 first)."""
-    out, m = {}, 5 * 60
-    for i in range(96):
-        s, e = m % 1440, (m + 15) % 1440
-        out[f"{s // 60:02d}{s % 60:02d}-{e // 60:02d}{e % 60:02d}"] = 101 + i
-        m += 15
-    return out
-
-
-def service_input(link_freq: pd.DataFrame) -> pd.DataFrame:
-    """numbat.build_freq19 rows (mode, slot_code, granularity, trains…) → the columns service_kpis expects
-    (mode_id, slot_id). Fails loudly on an unknown mode or slot instead of dropping rows."""
-    qhr = _qhr_slot_ids()
-    lf = link_freq.assign(mode_id=link_freq["mode"].map(_MODE_ID))
-    lf["slot_id"] = [_PERIOD_SLOT_ID.get(s) if g == "period" else qhr.get(s)
-                     for s, g in zip(lf.slot_code, lf.granularity)]
-    if lf[["mode_id", "slot_id"]].isna().any().any():
-        raise ValueError("link_freq has an unknown mode or slot code")
-    return lf.astype({"mode_id": int, "slot_id": int})
-
-
-def loads_input(link_load: pd.DataFrame) -> pd.DataFrame:
-    """numbat.build_loads19 rows (mode, slot_code, granularity, passengers…) → (mode_id, slot_id), same mapping and the
-    same loud failure as service_input (the two sheets share their layout)."""
-    return service_input(link_load)
 
 
 def service_rankings(edge_kpi: pd.DataFrame, disparity: str | None = "legacy", gloss_rank_policy: bool = False) -> pd.DataFrame:

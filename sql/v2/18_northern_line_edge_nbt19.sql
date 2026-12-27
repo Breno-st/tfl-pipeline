@@ -1,5 +1,5 @@
 -- ============================================================
--- 18_northern_line_edge_nbt19.sql — post-HO-004 NORTHERN LINE DATA RECOVERY for the frozen 2019 dataset (additive, idempotent)
+-- 18_northern_line_edge_nbt19.sql — post-review note 4 NORTHERN LINE DATA RECOVERY for the frozen 2019 dataset (additive, idempotent)
 --
 -- DEFECT: big-cities-transport/src/10_edge_dim_to_parquet.py looked for 'north.txt'; the Neo4j script is 'northen.txt' (canonical spelling). The converter
 -- silently skipped the Northern line, so output/dimensions/dim_line_edge.parquet had 926 rows (no Northern line), dbo.Dim_Line_Edge likewise, and

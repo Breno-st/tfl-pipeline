@@ -6,7 +6,7 @@
 --          Fact_Community, Fact_StationCommunity, Fact_CommunityDendrogram (DELETE dataset + INSERT)
 -- Ranks are computed here with DENSE_RANK per (mode, kpi, day, slot) — distance has NULL day/slot,
 -- so it ranks per (mode, kpi). Rank 1 = highest norm_weight (sorted) / lowest alpha (GloSS; LEGACY Disparity).
--- ADR-002: current generation leaves the legacy alpha NULL (compute_gold passes disparity=None); the corrected Disparity is
+-- design decision 2: current generation leaves the legacy alpha NULL (compute_gold passes disparity=None); the corrected Disparity is
 -- tfl.Fact_EdgeDisparity (15_disparity_outgoing.sql). The alpha rank is NULL-safe: SQL Server sorts NULL FIRST, so a NULL alpha
 -- must never take rank 1 or shift the ranks of the other rows (NULL rows are partitioned apart and their rank is NULL).
 -- GloSS rank source (policy B, 2026-12): @gloss_rank_source = 'sql' (default, unchanged behaviour) ranks the float gloss_alpha with DENSE_RANK here;

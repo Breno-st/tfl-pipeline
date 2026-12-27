@@ -1,10 +1,10 @@
-import os
 """Run SQL scripts against transit_wh from inside Fabric (when port 1433 is blocked locally).
 Uploads the files to transit_lh Files/sql/, runs the run_sql notebook, prints Files/logs/run_sql.log.
 Usage (from tfl-fabric/, with .venv):
   python scripts/run_sql_remote.py sql/v2/07_load_2020_2025.sql [more.sql ...]
   python scripts/run_sql_remote.py -q "SELECT COUNT(*) FROM tfl.Fact_LinkLoad"
 Same guards as wh_run_sql.py: split on GO, stop at the first error, refuse writes to dbo."""
+import os
 import subprocess
 import sys
 from pathlib import Path

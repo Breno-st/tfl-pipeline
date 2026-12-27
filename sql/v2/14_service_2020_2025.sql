@@ -1,6 +1,6 @@
 -- ============================================================
 -- 14_service_2020_2025.sql — the Service perspective of the 2020+ datasets: trains per directed station pair, summed over
--- every line serving the pair (INVARIANTS.md). Same perspective as 13_service_nbt19.sql, one procedure for any dataset.
+-- every line serving the pair (the project invariants). Same perspective as 13_service_nbt19.sql, one procedure for any dataset.
 -- Flow: python scripts/build_freq.py --out service  →  python scripts/upload_numbat.py  (service/link_freq_<ds>.parquet)
 --       → compute_gold mode=service datasets=<ids>  → transit_lh.dbo.stg_svc_{edge_kpi,ranking,community,station_community,dendrogram}
 --       → EXEC tfl.usp_load_service '<ds>'  (once per dataset)
@@ -41,7 +41,7 @@ BEGIN
     SELECT dataset_id, mode_id, origin_station_id, dest_station_id, day_code, slot_id, kpi_id, value
     FROM transit_lh.dbo.stg_svc_edge_kpi WHERE dataset_id = @dataset_id AND kpi_id = 7;
 
-    -- Ranks as usp_load_gold (NULL-safe alpha rank: ADR-002 current generation leaves the legacy alpha NULL):
+    -- Ranks as usp_load_gold (NULL-safe alpha rank: design decision 2 current generation leaves the legacy alpha NULL):
 -- DENSE_RANK per (mode, kpi, day, slot); 1 = highest weight (sorted) / lowest alpha
     DELETE FROM tfl.Fact_EdgeRanking WHERE dataset_id = @dataset_id AND kpi_id = 7;
     INSERT INTO tfl.Fact_EdgeRanking (dataset_id, mode_id, origin_station_id, dest_station_id, day_code, slot_id,

@@ -1,10 +1,10 @@
-import os
 """Upload to transit_lh Files via OneLake (ADLS Gen2 API), using your Azure CLI login:
   raw/numbat/<year>/NBT*_Outputs.xlsx (+ definitions)   NUMBAT workbooks, every <year> folder ≥ 2020
   raw/numbat/reference/                                 Oasis definitions + legacy station crosswalk
-  code/numbat.py, gold.py, export.py, operations_synthesis.py, community_align.py, community_reference.py                    pipeline modules (re-run after editing them)
+  code/numbat.py, gold_base.py, gold.py, export.py, operations_synthesis.py, community_align.py, community_reference.py                    pipeline modules (re-run after editing them)
 Skips data files already uploaded with the same size; code files are always uploaded.
 Usage: python scripts/upload_numbat.py [--dry-run] [--years 2026] [--only <destination path under Files/>]"""
+import os
 import argparse
 from pathlib import Path
 
@@ -13,7 +13,7 @@ from azure.storage.filedatalake import DataLakeServiceClient
 
 WORKSPACE = os.environ.get("FABRIC_WORKSPACE_ID", "<workspace-id>")   # from the notebooks' lakehouse metadata
 LAKEHOUSE = os.environ.get("FABRIC_LAKEHOUSE_ID", "<lakehouse-id>")   # transit_lh
-SRC = Path("C:/buildbr/big-cities-transport/01.BaseGraph/01.NUMBAT")
+SRC = Path(os.environ.get("NUMBAT_SRC", "<path-to-numbat-workbooks>"))
 REPO = Path(__file__).resolve().parents[1]
 
 
@@ -32,13 +32,14 @@ def plan(years=None):
     yield REPO / "loads19" / "link_load_nbt19.parquet", "loads19/link_load_nbt19.parquet"       # scripts/build_loads19.py --out loads19
     yield SRC.parent.parent / "output" / "dimensions" / "dim_line_edge.parquet", "dimensions/dim_line_edge.parquet"      # corrected generator output: 1,028 rows incl. the Northern line
     yield REPO / "pipeline" / "numbat.py", "code/numbat.py"
+    yield REPO / "pipeline" / "gold_base.py", "code/gold_base.py"       # edge / service KPI base layer; gold.py imports it, so upload both
     yield REPO / "pipeline" / "gold.py", "code/gold.py"
     yield REPO / "pipeline" / "export.py", "code/export.py"
     yield REPO / "pipeline" / "community_align.py", "code/community_align.py"
     yield REPO / "pipeline" / "community_reference.py", "code/community_reference.py"
-    yield REPO / "pipeline" / "crosslayer.py", "code/crosslayer.py"      # HO-003 cross-layer analytics (compute_gold mode=crosslayer)
-    yield REPO / "pipeline" / "corridor.py", "code/corridor.py"          # HO-004 corridor indicators (compute_gold mode=corridor)
-    yield REPO / "pipeline" / "disruption.py", "code/disruption.py"      # HO-004 edge-closure consequence model (compute_gold mode=disruption)
+    yield REPO / "pipeline" / "crosslayer.py", "code/crosslayer.py"      # review note 3 cross-layer analytics (compute_gold mode=crosslayer)
+    yield REPO / "pipeline" / "corridor.py", "code/corridor.py"          # review note 4 corridor indicators (compute_gold mode=corridor)
+    yield REPO / "pipeline" / "disruption.py", "code/disruption.py"      # review note 4 edge-closure consequence model (compute_gold mode=disruption)
     yield REPO / "pipeline" / "operations_synthesis.py", "code/operations_synthesis.py"   # I6H operations-synthesis endpoint (needs code/crosslayer.py)
 
 
